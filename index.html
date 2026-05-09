@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenAI Usage Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --text: #172033;
+      --muted: #64748b;
+      --line: #d8dee9;
+      --accent: #1167d8;
+      --accent-2: #0f9f6e;
+      --danger: #c0392b;
+      --shadow: 0 14px 40px rgba(21, 31, 54, 0.09);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    main {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      padding: 18px;
+      position: sticky;
+      top: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      color: #334155;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input, select {
+      width: 100%;
+      height: 40px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      color: var(--text);
+      background: white;
+      padding: 0 11px;
+      font: inherit;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(17, 103, 216, 0.14);
+    }
+
+    .key-row {
+      display: grid;
+      grid-template-columns: 1fr 42px;
+      gap: 8px;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    button {
+      min-height: 40px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: white;
+      font: inherit;
+      font-weight: 750;
+      cursor: pointer;
+      padding: 0 12px;
+    }
+
+    button.secondary {
+      background: #e8eef8;
+      color: #1f3b63;
+    }
+
+    button.icon {
+      padding: 0;
+      background: #eef2f7;
+      color: #334155;
+      font-size: 18px;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.58;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-top: 10px;
+    }
+
+    .status {
+      margin-top: 14px;
+      padding: 11px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      color: #475569;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 44px;
+    }
+
+    .status.error {
+      color: var(--danger);
+      background: #fff7f5;
+      border-color: #f4c7bf;
+    }
+
+    .content {
+      display: grid;
+      gap: 20px;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      padding: 14px 15px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+      text-transform: uppercase;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 7px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .chart-panel {
+      padding: 18px;
+    }
+
+    .chart-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 620px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .axis {
+      stroke: #94a3b8;
+      stroke-width: 1;
+    }
+
+    .grid {
+      stroke: #edf2f7;
+      stroke-width: 1;
+    }
+
+    .series {
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .series-point {
+      stroke: white;
+      stroke-width: 1.5;
+    }
+
+    .series-label {
+      font-size: 12px;
+      font-weight: 750;
+      paint-order: stroke;
+      stroke: white;
+      stroke-width: 4px;
+      stroke-linejoin: round;
+      cursor: help;
+    }
+
+    .axis-label {
+      fill: #64748b;
+      font-size: 11px;
+    }
+
+    .empty {
+      display: grid;
+      place-items: center;
+      min-height: 280px;
+      color: var(--muted);
+      text-align: center;
+      padding: 24px;
+    }
+
+    .table-panel {
+      overflow: hidden;
+    }
+
+    .table-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 16px 18px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #edf2f7;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      color: #475569;
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    td.amount, th.amount {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .name-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: 0 0 10px;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 5;
+      display: none;
+      max-width: 360px;
+      padding: 9px 10px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: white;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .tooltip strong {
+      display: block;
+      margin-bottom: 2px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 980px) {
+      main {
+        padding: 18px;
+      }
+
+      header {
+        display: block;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        position: static;
+      }
+
+      .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .chart-wrap {
+        height: 520px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>OpenAI 使用料ダッシュボード</h1>
+        <p>Project内のユーザーを学生として扱い、APIキー所有者ごとに日別累積費用を表示します。</p>
+      </div>
+    </header>
+
+    <section class="layout">
+      <aside class="panel controls">
+        <div class="field">
+          <label for="adminKey">Admin Key</label>
+          <div class="key-row">
+            <input id="adminKey" type="password" autocomplete="off" placeholder="sk-admin-...">
+            <button class="icon" id="toggleKey" type="button" title="表示切替">◉</button>
+          </div>
+          <div class="hint">キーはこのChromeのローカルストレージにのみ保存されます。</div>
+        </div>
+
+        <div class="field">
+          <label for="projectId">Project ID</label>
+          <input id="projectId" type="text" autocomplete="off" placeholder="proj_...">
+        </div>
+
+        <div class="field">
+          <label for="startDate">開始日</label>
+          <input id="startDate" type="date">
+        </div>
+
+        <div class="field">
+          <label for="apiBase">API URL</label>
+          <input id="apiBase" type="url" value="https://api.openai.com/v1">
+          <div class="hint">ブラウザの制限で直接取得できない場合は、同じ形で中継するローカルURLに差し替えます。</div>
+        </div>
+
+        <div class="button-row">
+          <button id="loadButton" type="button">読み込み</button>
+          <button id="saveButton" class="secondary" type="button">保存</button>
+        </div>
+
+        <div class="button-row">
+          <button id="clearButton" class="secondary" type="button">キー削除</button>
+          <button id="sampleButton" class="secondary" type="button">サンプル</button>
+        </div>
+
+        <div id="status" class="status">設定を入力して「読み込み」を押してください。</div>
+      </aside>
+
+      <section class="content">
+        <div class="summary">
+          <div class="panel metric">
+            <span>合計使用額</span>
+            <strong id="totalCost">$0.00</strong>
+          </div>
+          <div class="panel metric">
+            <span>学生数</span>
+            <strong id="studentCount">0</strong>
+          </div>
+          <div class="panel metric">
+            <span>期間</span>
+            <strong id="periodLabel">-</strong>
+          </div>
+          <div class="panel metric">
+            <span>最終更新</span>
+            <strong id="updatedAt">-</strong>
+          </div>
+        </div>
+
+        <section class="panel chart-panel">
+          <div class="chart-top">
+            <h2>日別累積使用料</h2>
+            <p id="chartNote">各線の右端に学生名を表示します。</p>
+          </div>
+          <div class="chart-wrap">
+            <div id="tooltip" class="tooltip"></div>
+            <svg id="chart" role="img" aria-label="学生ごとの日別累積使用料グラフ"></svg>
+          </div>
+        </section>
+
+        <section class="panel table-panel">
+          <div class="table-head">
+            <h2>学生別集計</h2>
+            <p id="tableNote">ユーザーごとの合計です。</p>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>名前</th>
+                <th>メールアドレス</th>
+            <th>API Key IDs</th>
+            <th>最終利用</th>
+            <th class="amount">1h利用量</th>
+            <th class="amount">累積使用額</th>
+              </tr>
+            </thead>
+            <tbody id="studentsBody">
+              <tr><td colspan="6" class="empty">まだデータがありません。</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "openai-usage-dashboard-settings";
+    const palette = [
+      "#1167d8", "#0f9f6e", "#c2410c", "#7c3aed", "#db2777",
+      "#0891b2", "#ca8a04", "#dc2626", "#2563eb", "#16a34a",
+      "#9333ea", "#ea580c", "#0284c7", "#be123c", "#4f46e5",
+      "#0d9488", "#a16207", "#b91c1c", "#1d4ed8", "#15803d",
+      "#6d28d9", "#c026d3", "#0369a1", "#65a30d", "#9f1239",
+      "#4338ca", "#047857", "#b45309", "#e11d48", "#0e7490"
+    ];
+    const modelPrices = {
+      "gpt-5.5": { input: 5.00, cached: 0.50, output: 30.00 },
+      "gpt-5.5-pro": { input: 30.00, cached: 0, output: 180.00 },
+      "gpt-5.3": { input: 1.75, cached: 0.175, output: 14.00 },
+      "gpt-5.3-chat-latest": { input: 1.75, cached: 0.175, output: 14.00 },
+      "gpt-5.3-codex": { input: 1.75, cached: 0.175, output: 14.00 },
+      "gpt-5.2": { input: 1.75, cached: 0.175, output: 14.00 },
+      "gpt-5.2-chat-latest": { input: 1.75, cached: 0.175, output: 14.00 },
+      "gpt-5.2-codex": { input: 1.75, cached: 0.175, output: 14.00 },
+      "gpt-5.1": { input: 1.25, cached: 0.125, output: 10.00 },
+      "gpt-5.1-chat-latest": { input: 1.25, cached: 0.125, output: 10.00 },
+      "gpt-5.1-codex": { input: 1.25, cached: 0.125, output: 10.00 },
+      "gpt-5.1-codex-max": { input: 1.25, cached: 0.125, output: 10.00 },
+      "gpt-5.1-codex-mini": { input: 0.25, cached: 0.025, output: 2.00 },
+      "gpt-5": { input: 1.25, cached: 0.125, output: 10.00 },
+      "gpt-5-chat-latest": { input: 1.25, cached: 0.125, output: 10.00 },
+      "gpt-5-codex": { input: 1.25, cached: 0.125, output: 10.00 },
+      "gpt-5-mini": { input: 0.25, cached: 0.025, output: 2.00 },
+      "gpt-5-nano": { input: 0.05, cached: 0.005, output: 0.40 },
+      "gpt-5.4": { input: 2.50, cached: 0.25, output: 15.00 },
+      "gpt-5.4-mini": { input: 0.75, cached: 0.075, output: 4.50 },
+      "gpt-5.4-nano": { input: 0.20, cached: 0.02, output: 1.25 },
+      "gpt-5.4-pro": { input: 30.00, cached: 0, output: 180.00 },
+      "codex-mini-latest": { input: 1.50, cached: 0.375, output: 6.00 },
+      "gpt-4o": { input: 2.50, cached: 1.25, output: 10.00 },
+      "gpt-4o-mini": { input: 0.15, cached: 0.075, output: 0.60 },
+      "gpt-4.1": { input: 2.00, cached: 0.50, output: 8.00 },
+      "gpt-4.1-mini": { input: 0.40, cached: 0.10, output: 1.60 },
+      "gpt-4.1-nano": { input: 0.10, cached: 0.025, output: 0.40 },
+      "chat-latest": { input: 5.00, cached: 0.50, output: 30.00 }
+    };
+
+    const els = {
+      adminKey: document.getElementById("adminKey"),
+      projectId: document.getElementById("projectId"),
+      startDate: document.getElementById("startDate"),
+      apiBase: document.getElementById("apiBase"),
+      toggleKey: document.getElementById("toggleKey"),
+      loadButton: document.getElementById("loadButton"),
+      saveButton: document.getElementById("saveButton"),
+      clearButton: document.getElementById("clearButton"),
+      sampleButton: document.getElementById("sampleButton"),
+      status: document.getElementById("status"),
+      chart: document.getElementById("chart"),
+      tooltip: document.getElementById("tooltip"),
+      totalCost: document.getElementById("totalCost"),
+      studentCount: document.getElementById("studentCount"),
+      periodLabel: document.getElementById("periodLabel"),
+      updatedAt: document.getElementById("updatedAt"),
+      studentsBody: document.getElementById("studentsBody")
+    };
+
+    function localDateIso(date = new Date()) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function todayIso() {
+      return localDateIso();
+    }
+
+    function thirtyDaysAgoIso() {
+      const date = new Date();
+      date.setDate(date.getDate() - 30);
+      return localDateIso(date);
+    }
+
+    function toUnixStartOfDay(dateString) {
+      return Math.floor(new Date(`${dateString}T00:00:00`).getTime() / 1000);
+    }
+
+    function toUnixTomorrow() {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() + 1);
+      return Math.floor(date.getTime() / 1000);
+    }
+
+    function formatDate(dateString) {
+      return new Intl.DateTimeFormat("ja-JP", { month: "numeric", day: "numeric" }).format(new Date(`${dateString}T00:00:00`));
+    }
+
+    function formatDateTime(unixSeconds) {
+      if (!unixSeconds) return "-";
+      return new Intl.DateTimeFormat("ja-JP", {
+        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+      }).format(new Date(unixSeconds * 1000));
+    }
+
+    function formatCurrency(value, currency = "usd") {
+      return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: currency.toUpperCase(),
+        minimumFractionDigits: 2,
+        maximumFractionDigits: value >= 100 ? 2 : 4
+      }).format(value || 0);
+    }
+
+    function setStatus(message, isError = false) {
+      els.status.textContent = message;
+      els.status.classList.toggle("error", isError);
+    }
+
+    function saveSettings() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        adminKey: els.adminKey.value,
+        projectId: els.projectId.value.trim(),
+        startDate: els.startDate.value,
+        apiBase: els.apiBase.value.trim()
+      }));
+      setStatus("設定を保存しました。");
+    }
+
+    function loadSettings() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      els.adminKey.value = saved.adminKey || "";
+      els.projectId.value = saved.projectId || "";
+      els.startDate.value = saved.startDate || thirtyDaysAgoIso();
+      els.apiBase.value = saved.apiBase || "https://api.openai.com/v1";
+    }
+
+    function clearKey() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      delete saved.adminKey;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      els.adminKey.value = "";
+      setStatus("Admin Keyを削除しました。");
+    }
+
+    async function openaiFetch(path, params = {}) {
+      const url = new URL(`${els.apiBase.value.replace(/\/$/, "")}${path}`);
+      Object.entries(params).forEach(([key, value]) => {
+        if (Array.isArray(value)) {
+          value.forEach(item => url.searchParams.append(key, item));
+        } else if (value !== undefined && value !== null && value !== "") {
+          url.searchParams.set(key, value);
+        }
+      });
+
+      const response = await fetch(url, {
+        headers: {
+          "Authorization": `Bearer ${els.adminKey.value.trim()}`,
+          "Content-Type": "application/json"
+        }
+      });
+
+      if (!response.ok) {
+        const body = await response.text();
+        throw new Error(`${response.status} ${response.statusText}: ${body.slice(0, 240)}`);
+      }
+      return response.json();
+    }
+
+    async function fetchAllPages(path, params = {}, cursorName = "after") {
+      const data = [];
+      let cursor = "";
+      for (;;) {
+        const page = await openaiFetch(path, { ...params, [cursorName]: cursor || undefined });
+        data.push(...(page.data || []));
+        if (!page.has_more) break;
+        cursor = page.last_id || page.next_page;
+        if (!cursor) break;
+      }
+      return data;
+    }
+
+    async function fetchProjectUsers(projectId) {
+      return fetchAllPages(`/organization/projects/${encodeURIComponent(projectId)}/users`, { limit: 100 });
+    }
+
+    async function fetchProjectApiKeys(projectId) {
+      return fetchAllPages(`/organization/projects/${encodeURIComponent(projectId)}/api_keys`, { limit: 100 });
+    }
+
+    async function fetchCosts(startTime, endTime, projectId) {
+      const buckets = [];
+      let page = "";
+      for (;;) {
+        const result = await openaiFetch("/organization/costs", {
+          start_time: startTime,
+          end_time: endTime,
+          bucket_width: "1d",
+          limit: 31,
+          project_ids: [projectId],
+          group_by: ["api_key_id"],
+          page: page || undefined
+        });
+        buckets.push(...(result.data || []));
+        if (!result.has_more) break;
+        page = result.next_page;
+        if (!page) break;
+      }
+      return buckets;
+    }
+
+    async function fetchHourlyUsage(startTime, endTime, projectId) {
+      const buckets = [];
+      let page = "";
+      for (;;) {
+        const result = await openaiFetch("/organization/usage/completions", {
+          start_time: startTime,
+          end_time: endTime,
+          bucket_width: "1h",
+          limit: 168,
+          project_ids: [projectId],
+          group_by: ["api_key_id", "model"],
+          page: page || undefined
+        });
+        buckets.push(...(result.data || []));
+        if (!result.has_more) break;
+        page = result.next_page;
+        if (!page) break;
+      }
+      return buckets;
+    }
+
+    function makeStudentMap(users, keys) {
+      const studentsByOwnerId = new Map();
+      users.forEach((user, index) => {
+        studentsByOwnerId.set(user.id, {
+          id: user.id,
+          ownerId: user.id,
+          name: user.name || user.email || `Student ${index + 1}`,
+          email: user.email || "",
+          keyNames: [],
+          apiKeyIds: [],
+          lastUsedAt: 0,
+          hourlyLastUsedAt: 0,
+          hourlyTokens: 0,
+          hourlyRequests: 0,
+          estimatedTotal: 0,
+          estimatedDailyCosts: new Map(),
+          models: new Map(),
+          usesEstimatedCost: false,
+          color: palette[index % palette.length],
+          values: [],
+          total: 0,
+          currency: "usd"
+        });
+      });
+
+      keys.forEach((key, index) => {
+        const owner = key.owner || {};
+        const user = owner.user || {};
+        const service = owner.service_account || {};
+        const ownerId = user.id || service.id || key.id;
+        if (!studentsByOwnerId.has(ownerId)) {
+          studentsByOwnerId.set(ownerId, {
+            id: ownerId,
+            ownerId,
+            name: user.name || service.name || key.name || `Student ${studentsByOwnerId.size + 1}`,
+            email: user.email || "",
+            keyNames: [],
+            apiKeyIds: [],
+            lastUsedAt: 0,
+            hourlyLastUsedAt: 0,
+            hourlyTokens: 0,
+            hourlyRequests: 0,
+            estimatedTotal: 0,
+            estimatedDailyCosts: new Map(),
+            models: new Map(),
+            usesEstimatedCost: false,
+            color: palette[studentsByOwnerId.size % palette.length],
+            values: [],
+            total: 0,
+            currency: "usd"
+          });
+        }
+        const student = studentsByOwnerId.get(ownerId);
+        student.name = student.name || user.name || service.name || key.name;
+        student.email = student.email || user.email || "";
+        student.keyNames.push(key.name);
+        student.apiKeyIds.push(key.id);
+        student.lastUsedAt = Math.max(student.lastUsedAt || 0, key.last_used_at || 0);
+      });
+
+      return [...studentsByOwnerId.values()];
+    }
+
+    function getModelPrice(model) {
+      if (!model) return null;
+      if (modelPrices[model]) return modelPrices[model];
+      const normalized = model.replace(/-\d{4}-\d{2}-\d{2}$/, "");
+      return modelPrices[normalized] || null;
+    }
+
+    function estimateCompletionCost(result) {
+      const price = getModelPrice(result.model);
+      if (!price) return 0;
+      const inputTokens = Number(result.input_tokens || 0);
+      const cachedTokens = Number(result.input_cached_tokens || 0);
+      const outputTokens = Number(result.output_tokens || 0);
+      const billableInput = Math.max(0, inputTokens - cachedTokens);
+      return ((billableInput * price.input) + (cachedTokens * price.cached) + (outputTokens * price.output)) / 1_000_000;
+    }
+
+    function normalizeHourlyUsage(buckets, students) {
+      const byKey = new Map();
+      students.forEach(student => {
+        student.apiKeyIds.forEach(apiKeyId => byKey.set(apiKeyId, student));
+      });
+
+      buckets.forEach(bucket => {
+        const bucketStart = bucket.start_time || 0;
+        const date = localDateIso(new Date(bucketStart * 1000));
+        const results = bucket.results || [];
+        results.forEach(result => {
+          const apiKeyId = result.api_key_id;
+          if (!apiKeyId || !byKey.has(apiKeyId)) return;
+          const student = byKey.get(apiKeyId);
+          const inputTokens = Number(result.input_tokens || 0);
+          const outputTokens = Number(result.output_tokens || 0);
+          const audioTokens = Number(result.input_audio_tokens || 0) + Number(result.output_audio_tokens || 0);
+          const requests = Number(result.num_model_requests || 0);
+          const totalTokens = inputTokens + outputTokens + audioTokens;
+          if (totalTokens > 0 || requests > 0) {
+            student.hourlyLastUsedAt = Math.max(student.hourlyLastUsedAt || 0, bucketStart);
+            student.hourlyTokens += totalTokens;
+            student.hourlyRequests += requests;
+            const model = result.model || "unknown";
+            student.models.set(model, (student.models.get(model) || 0) + totalTokens);
+            const estimatedCost = estimateCompletionCost(result);
+            student.estimatedTotal += estimatedCost;
+            student.estimatedDailyCosts.set(date, (student.estimatedDailyCosts.get(date) || 0) + estimatedCost);
+          }
+        });
+      });
+    }
+
+    function dateRange(startDate, endDate) {
+      const dates = [];
+      const cursor = new Date(`${startDate}T00:00:00`);
+      const end = new Date(`${endDate}T00:00:00`);
+      while (cursor <= end) {
+        dates.push(localDateIso(cursor));
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return dates;
+    }
+
+    function normalizeBuckets(buckets, students, startDate) {
+      const dates = dateRange(startDate, todayIso());
+      const byKey = new Map();
+      students.forEach(student => {
+        student.apiKeyIds.forEach(apiKeyId => byKey.set(apiKeyId, student));
+      });
+      const daily = new Map();
+      dates.forEach(date => daily.set(date, new Map()));
+
+      buckets.forEach(bucket => {
+        const date = localDateIso(new Date((bucket.start_time || 0) * 1000));
+        const results = bucket.results || [];
+        results.forEach(result => {
+          const apiKeyId = result.api_key_id;
+          if (!apiKeyId || !byKey.has(apiKeyId)) return;
+          const amount = Number(result.amount?.value || 0);
+          const map = daily.get(date);
+          if (!map) return;
+          map.set(apiKeyId, (map.get(apiKeyId) || 0) + amount);
+          byKey.get(apiKeyId).currency = result.amount?.currency || "usd";
+        });
+      });
+
+      students.forEach(student => {
+        let total = 0;
+        student.values = dates.map(date => {
+          const actualDayTotal = student.apiKeyIds.reduce((sum, apiKeyId) => sum + (daily.get(date)?.get(apiKeyId) || 0), 0);
+          const estimatedDayTotal = student.estimatedDailyCosts?.get(date) || 0;
+          const dayTotal = actualDayTotal > 0 ? actualDayTotal : estimatedDayTotal;
+          if (actualDayTotal <= 0 && estimatedDayTotal > 0) student.usesEstimatedCost = true;
+          total += dayTotal;
+          return { date, value: total };
+        });
+        student.total = total;
+      });
+
+      return dates;
+    }
+
+    function linePath(points) {
+      return points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ");
+    }
+
+    function clearChart() {
+      els.chart.innerHTML = "";
+    }
+
+    function drawChart(students, dates) {
+      clearChart();
+      const width = 1120;
+      const height = 620;
+      const margin = { top: 26, right: 168, bottom: 58, left: 76 };
+      const plotW = width - margin.left - margin.right;
+      const plotH = height - margin.top - margin.bottom;
+      const maxValue = Math.max(0.01, ...students.flatMap(student => student.values.map(v => v.value)));
+      const stepX = dates.length > 1 ? plotW / (dates.length - 1) : 0;
+      const yTicks = 5;
+      const xTickEvery = Math.max(1, Math.ceil(dates.length / 8));
+
+      els.chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+      const parts = [];
+      parts.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="#fff"></rect>`);
+
+      for (let i = 0; i <= yTicks; i += 1) {
+        const value = (maxValue / yTicks) * i;
+        const y = margin.top + plotH - (value / maxValue) * plotH;
+        parts.push(`<line class="grid" x1="${margin.left}" y1="${y}" x2="${width - margin.right}" y2="${y}"></line>`);
+        parts.push(`<text class="axis-label" x="${margin.left - 10}" y="${y + 4}" text-anchor="end">${formatCurrency(value)}</text>`);
+      }
+
+      dates.forEach((date, index) => {
+        if (index % xTickEvery !== 0 && index !== dates.length - 1) return;
+        const x = margin.left + index * stepX;
+        parts.push(`<line class="grid" x1="${x}" y1="${margin.top}" x2="${x}" y2="${height - margin.bottom}"></line>`);
+        parts.push(`<text class="axis-label" x="${x}" y="${height - 24}" text-anchor="middle">${formatDate(date)}</text>`);
+      });
+
+      parts.push(`<line class="axis" x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}"></line>`);
+      parts.push(`<line class="axis" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}"></line>`);
+
+      students
+        .filter(student => student.total > 0)
+        .forEach(student => {
+          const points = student.values.map((item, index) => ({
+            x: margin.left + index * stepX,
+            y: margin.top + plotH - (item.value / maxValue) * plotH,
+            value: item.value,
+            date: item.date
+          }));
+          const last = points[points.length - 1];
+          const safeName = escapeHtml(student.name);
+          const safeEmail = escapeHtml(student.email || "メールアドレスなし");
+          const amountLabel = `${formatCurrency(student.total, student.currency)}${student.usesEstimatedCost ? " 推定" : ""}`;
+          parts.push(`<path class="series" d="${linePath(points)}" stroke="${student.color}"></path>`);
+          parts.push(`<circle class="series-point" cx="${last.x}" cy="${last.y}" r="4" fill="${student.color}"></circle>`);
+          parts.push(`<text class="series-label" x="${last.x + 8}" y="${last.y + 4}" fill="${student.color}" data-name="${safeName}" data-email="${safeEmail}" data-total="${amountLabel}">${safeName}</text>`);
+        });
+
+      if (!students.some(student => student.total > 0)) {
+        parts.push(`<text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#64748b" font-size="15">この期間の使用料データがありません。</text>`);
+      }
+
+      els.chart.innerHTML = parts.join("");
+      attachTooltip();
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;"
+      }[char]));
+    }
+
+    function attachTooltip() {
+      els.chart.querySelectorAll(".series-label").forEach(label => {
+        label.addEventListener("mousemove", event => {
+          els.tooltip.style.display = "block";
+          els.tooltip.innerHTML = `<strong>${label.dataset.name}</strong>${label.dataset.email}<br>${label.dataset.total}`;
+          const rect = document.querySelector(".chart-wrap").getBoundingClientRect();
+          els.tooltip.style.left = `${event.clientX - rect.left + 12}px`;
+          els.tooltip.style.top = `${event.clientY - rect.top + 12}px`;
+        });
+        label.addEventListener("mouseleave", () => {
+          els.tooltip.style.display = "none";
+        });
+      });
+    }
+
+    function renderSummary(students, dates) {
+      const total = students.reduce((sum, student) => sum + student.total, 0);
+      const currency = students.find(student => student.currency)?.currency || "usd";
+      els.totalCost.textContent = formatCurrency(total, currency);
+      els.studentCount.textContent = String(students.length);
+      els.periodLabel.textContent = dates.length ? `${formatDate(dates[0])} - ${formatDate(dates[dates.length - 1])}` : "-";
+      els.updatedAt.textContent = new Intl.DateTimeFormat("ja-JP", { hour: "2-digit", minute: "2-digit" }).format(new Date());
+    }
+
+    function renderTable(students) {
+      const sorted = [...students].sort((a, b) => b.total - a.total);
+      if (!sorted.length) {
+        els.studentsBody.innerHTML = `<tr><td colspan="6" class="empty">学生またはAPIキーが見つかりませんでした。</td></tr>`;
+        return;
+      }
+      els.studentsBody.innerHTML = sorted.map(student => `
+        <tr>
+          <td><div class="name-cell"><span class="swatch" style="background:${student.color}"></span>${escapeHtml(student.name)}</div></td>
+          <td>${escapeHtml(student.email || "-")}</td>
+          <td>${escapeHtml(student.apiKeyIds.join(", ") || "-")}</td>
+          <td>${formatDateTime(student.hourlyLastUsedAt || student.lastUsedAt)}</td>
+          <td class="amount">${new Intl.NumberFormat("ja-JP").format(student.hourlyTokens || 0)} tokens</td>
+          <td class="amount">${formatCurrency(student.total, student.currency)}${student.usesEstimatedCost ? " 推定" : ""}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadDashboard() {
+      const adminKey = els.adminKey.value.trim();
+      const projectId = els.projectId.value.trim();
+      const startDate = els.startDate.value;
+      if (!adminKey || !projectId || !startDate) {
+        setStatus("Admin Key、Project ID、開始日を入力してください。", true);
+        return;
+      }
+
+      els.loadButton.disabled = true;
+      setStatus("ProjectのユーザーとAPIキーを取得しています...");
+      try {
+        saveSettings();
+        const [users, keys] = await Promise.all([
+          fetchProjectUsers(projectId),
+          fetchProjectApiKeys(projectId)
+        ]);
+
+        setStatus("日別の費用データと1時間単位の利用データを取得しています...");
+        const [buckets, hourlyBuckets] = await Promise.all([
+          fetchCosts(toUnixStartOfDay(startDate), toUnixTomorrow(), projectId),
+          fetchHourlyUsage(toUnixStartOfDay(startDate), toUnixTomorrow(), projectId)
+        ]);
+        const students = makeStudentMap(users, keys);
+        normalizeHourlyUsage(hourlyBuckets, students);
+        const dates = normalizeBuckets(buckets, students, startDate);
+
+        renderSummary(students, dates);
+        renderTable(students);
+        drawChart(students, dates);
+
+        const estimatedCount = students.filter(student => student.usesEstimatedCost).length;
+        const estimateNote = estimatedCount ? ` ${estimatedCount}件はCosts APIのキー別実費が0のため、Usage APIのモデル別トークンから推定額を表示しています。` : "";
+        setStatus(`${students.length}件のユーザーを読み込みました。最終利用日時は1時間単位のUsage APIを優先して表示します。${estimateNote}`);
+      } catch (error) {
+        setStatus(`取得に失敗しました。${error.message}`, true);
+      } finally {
+        els.loadButton.disabled = false;
+      }
+    }
+
+    function renderSample() {
+      const startDate = els.startDate.value || thirtyDaysAgoIso();
+      const dates = dateRange(startDate, todayIso());
+      const students = Array.from({ length: 30 }, (_, index) => {
+        let total = 0;
+        const scale = 0.04 + (index % 9) * 0.018;
+        return {
+          id: `sample-${index + 1}`,
+          apiKeyIds: [`key_sample_${String(index + 1).padStart(2, "0")}`],
+          name: `学生${String(index + 1).padStart(2, "0")}`,
+          email: `student${String(index + 1).padStart(2, "0")}@example.edu`,
+          lastUsedAt: Math.floor(Date.now() / 1000) - index * 3600,
+          hourlyLastUsedAt: Math.floor(Date.now() / 1000) - index * 3600,
+          hourlyTokens: Math.round(18000 + index * 2300),
+          hourlyRequests: Math.round(15 + index * 2),
+          color: palette[index % palette.length],
+          currency: "usd",
+          values: dates.map((date, dayIndex) => {
+            total += Math.max(0, Math.sin((dayIndex + index) / 3) * scale + scale);
+            return { date, value: Number(total.toFixed(4)) };
+          }),
+          total
+        };
+      });
+      students.forEach(student => {
+        student.total = student.values[student.values.length - 1]?.value || 0;
+      });
+      renderSummary(students, dates);
+      renderTable(students);
+      drawChart(students, dates);
+      setStatus("サンプルデータを表示しています。");
+    }
+
+    els.toggleKey.addEventListener("click", () => {
+      els.adminKey.type = els.adminKey.type === "password" ? "text" : "password";
+    });
+    els.saveButton.addEventListener("click", saveSettings);
+    els.clearButton.addEventListener("click", clearKey);
+    els.loadButton.addEventListener("click", loadDashboard);
+    els.sampleButton.addEventListener("click", renderSample);
+
+    loadSettings();
+    renderSample();
+  </script>
+</body>
+</html>
